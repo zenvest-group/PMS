@@ -1,0 +1,81 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: channel_manager
+      POSTGRES_USER: cm_user
+      POSTGRES_PASSWORD: cm_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+    networks:
+      - cm_net
+
+  redis:
+    image: redis:7-alpine
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+    networks:
+      - cm_net
+
+  backend:
+    build:
+      context: /workspace
+      dockerfile: backend/Dockerfile
+    environment:
+      CM_POSTGRES_HOST: postgres
+      CM_POSTGRES_PORT: 5432
+      CM_POSTGRES_DB: channel_manager
+      CM_POSTGRES_USER: cm_user
+      CM_POSTGRES_PASSWORD: cm_password
+      CM_REDIS_HOST: redis
+      CM_REDIS_PORT: 6379
+      CM_BOOKING_BASE_URL: https://distribution-xml.booking.com
+      CM_BOOKING_API_KEY: ${CM_BOOKING_API_KEY:-changeme}
+      CM_BOOKING_API_SECRET: ${CM_BOOKING_API_SECRET:-changeme}
+      CM_TELEGRAM_BOT_TOKEN: ${CM_TELEGRAM_BOT_TOKEN:-}
+      CM_TELEGRAM_CHAT_ID: ${CM_TELEGRAM_CHAT_ID:-}
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "8000:8000"
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 4G
+    networks:
+      - cm_net
+
+  frontend:
+    build:
+      context: /workspace
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1G
+    networks:
+      - cm_net
+
+networks:
+  cm_net:
+    driver: overlay
+
+volumes:
+  pg_data:
+    driver: local
